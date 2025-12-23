@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SAGE & SALT | Modern Bistro</title>
+    
+    <!-- TAILWIND CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- GSAP & LIBRARIES -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- FONTS -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&family=Space+Grotesk:wght@300;400;500&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        stone: {
+                            50: '#FDFBF7',  // Warmer Off White
+                            100: '#F5F2EB', 
+                            800: '#2D2A26', 
+                            900: '#151413', // Darker Jet
+                        },
+                        sage: {
+                            300: '#B6C4B6',
+                            500: '#8A9A8A',
+                            800: '#4A5D4A', // Deeper Sage
+                        },
+                        terra: {
+                            400: '#D68C72', // Muted Terracotta
+                            500: '#C26D51',
+                        }
+                    },
+                    fontFamily: {
+                        serif: ['"Playfair Display"', 'serif'],
+                        sans: ['"Space Grotesk"', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* BASE & TEXTURE */
+        body {
+            background-color: #FDFBF7;
+            color: #2D2A26;
+            font-family: 'Space Grotesk', sans-serif;
+            overflow-x: hidden;
+        }
+
+        /* Subtle Noise Overlay for "Paper" feel */
+        .noise-overlay {
+            position: fixed; inset: 0; pointer-events: none; z-index: 50;
+            background-image: url("https://upload.wikimedia.org/wikipedia/commons/7/76/Noise.png");
+            opacity: 0.03; mix-blend-mode: multiply;
+        }
+
+        /* CUSTOM CURSOR */
+        #cursor {
+            width: 12px; height: 12px;
+            background: #D68C72;
+            border-radius: 50%;
+            position: fixed; pointer-events: none; z-index: 9999;
+            mix-blend-mode: difference;
+            transition: transform 0.1s ease, width 0.3s, height 0.3s, background 0.3s;
+            transform: translate(-50%, -50%);
+        }
+        body:hover #cursor.hovered {
+            width: 80px; height: 80px;
+            background: #FDFBF7;
+            mix-blend-mode: difference;
+        }
+        body:hover #cursor.hovered::after {
+            content: 'VIEW';
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            font-size: 10px; color: #151413; letter-spacing: 2px;
+        }
+
+        /* LAYOUT UTILS */
+        .editorial-grid {
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            gap: 1.5rem;
+        }
+
+        /* IMAGES & MASKS */
+        .arch-mask {
+            border-radius: 400px 400px 0 0;
+            overflow: hidden;
+            transform: translateZ(0); /* Fix for Safari border-radius overflow */
+        }
+        
+        /* MENU ITEM */
+        .menu-item {
+            border-bottom: 1px solid rgba(45, 42, 38, 0.08);
+            transition: border-color 0.4s ease;
+        }
+        .menu-item:hover { border-color: #2D2A26; }
+        .menu-item h4 { transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+        .menu-item:hover h4 { transform: translateX(10px); font-style: italic; color: #C26D51; }
+
+        /* BUTTONS */
+        .btn-organic {
+            position: relative;
+            padding: 14px 36px;
+            border: 1px solid rgba(45, 42, 38, 0.2);
+            border-radius: 0; /* Sharper, more editorial */
+            overflow: hidden;
+            transition: all 0.4s;
+            z-index: 1;
+            font-size: 11px;
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+        }
+        .btn-organic::before {
+            content: ''; position: absolute; inset: 0;
+            background: #2D2A26;
+            transform: scaleY(0); transform-origin: bottom;
+            transition: transform 0.4s cubic-bezier(0.7, 0, 0.3, 1);
+            z-index: -1;
+        }
+        .btn-organic:hover::before { transform: scaleY(1); transform-origin: top; }
+        .btn-organic:hover { color: #FDFBF7; border-color: #2D2A26; }
+
+        /* ROTATING STAMP */
+        .stamp-container { animation: rotate 15s linear infinite; }
+        @keyframes rotate { 100% { transform: rotate(360deg); } }
+
+        /* LOADER */
+        #loader {
+            position: fixed; inset: 0; background: #FDFBF7; z-index: 10000;
+            display: flex; justify-content: center; align-items: center;
+        }
+        .reveal-blind {
+            position: fixed; inset: 0; background: #151413; z-index: 10001;
+            transform-origin: bottom;
+        }
+    </style>
+</head>
+<body class="cursor-none antialiased">
+
+    <!-- TEXTURE -->
+    <div class="noise-overlay"></div>
+    <div id="cursor" class="hidden md:block"></div>
+
+    <!-- LOADER -->
+    <div class="reveal-blind"></div>
+    <div id="loader">
+        <div class="overflow-hidden">
+            <h1 class="font-serif text-5xl md:text-7xl italic text-stone-900 tracking-tight load-text translate-y-full">
+                SAGE & SALT
+            </h1>
+        </div>
+    </div>
+
+    <!-- NAV -->
+    <nav class="fixed top-0 w-full z-50 px-8 py-8 flex justify-between items-center mix-blend-exclusion text-white transition-all duration-500">
+        <a href="#" class="font-serif text-2xl tracking-tight font-medium hover:opacity-70 transition-opacity">SAGE & SALT</a>
+
+        <div class="hidden md:flex gap-16 font-sans text-[11px] tracking-[0.25em]">
+            <a href="#menu" class="group relative py-1">
+                MENU
+                <span class="absolute bottom-0 left-1/2 w-0 h-[1px] bg-white transition-all duration-300 ease-out group-hover:w-full group-hover:left-0"></span>
+            </a>
+            <a href="#story" class="group relative py-1">
+                PHILOSOPHY
+                <span class="absolute bottom-0 left-1/2 w-0 h-[1px] bg-white transition-all duration-300 ease-out group-hover:w-full group-hover:left-0"></span>
+            </a>
+            <a href="#reserve" class="group relative py-1">
+                RESERVE
+                <span class="absolute bottom-0 left-1/2 w-0 h-[1px] bg-white transition-all duration-300 ease-out group-hover:w-full group-hover:left-0"></span>
+            </a>
+        </div>
+
+        <button class="md:hidden text-white"><i data-lucide="menu" class="w-6 h-6"></i></button>
+    </nav>
+
+    <!-- HERO -->
+    <header class="relative w-full h-screen overflow-hidden bg-stone-100">
+        <div class="absolute inset-0 w-full h-[120%] -top-[10%] parallax-wrapper">
+            <!-- Updated Hero Image: Moody, high-end table setting -->
+            <img src="https://images.unsplash.com/photo-1559339352-11d035aa65de?auto=format&fit=crop&q=80&w=2500" 
+                 class="w-full h-full object-cover parallax-img brightness-[0.8] contrast-[0.95]" alt="Atmosphere">
+        </div>
+
+        <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none z-10 text-[#FDFBF7]">
+            <p class="font-sans text-[11px] tracking-[0.5em] mb-8 hero-anim opacity-0 translate-y-10 uppercase opacity-80">Est. 2024 • Portland</p>
+            <h1 class="font-serif text-8xl md:text-[10rem] leading-[0.85] mb-8 hero-anim opacity-0 translate-y-10 mix-blend-overlay text-center font-light">
+                <span class="block tracking-tighter">Nature</span>
+                <span class="block italic font-thin ml-16 md:ml-32 text-white/90">Redefined</span>
+            </h1>
+        </div>
+
+        <div class="absolute bottom-12 left-12 z-20 text-[#FDFBF7]/60 text-[10px] tracking-[0.3em] animate-pulse flex flex-col gap-4">
+            <span class="rotate-90 origin-left translate-x-2">SCROLL</span>
+            <div class="h-16 w-[1px] bg-white/30 mt-8"></div>
+        </div>
+        
+        <!-- Stamp -->
+        <div class="absolute bottom-12 right-12 z-20 hidden md:block mix-blend-exclusion">
+            <div class="stamp-container w-28 h-28 opacity-60 hover:opacity-100 transition-opacity duration-500">
+                <svg viewBox="0 0 100 100" width="100" height="100">
+                    <path id="curve" d="M 50 50 m -37 0 a 37 37 0 1 1 74 0 a 37 37 0 1 1 -74 0" fill="transparent"/>
+                    <text font-size="9" font-family="Space Grotesk" fill="#fff" letter-spacing="2" font-weight="bold">
+                        <textPath href="#curve">
+                            MICHELIN GUIDE • 2024 SELECTION •
+                        </textPath>
+                    </text>
+                </svg>
+            </div>
+        </div>
+    </header>
+
+    <!-- STORY -->
+    <section id="story" class="relative py-40 md:py-64 bg-[#FDFBF7]">
+        <div class="max-w-[1600px] mx-auto px-6 md:px-12 editorial-grid items-center">
+            
+            <div class="col-span-12 md:col-span-5 z-10 pr-0 md:pr-12">
+                <span class="text-terra-500 font-sans text-[10px] tracking-[0.3em] uppercase mb-8 block reveal-text">The Philosophy</span>
+                <h2 class="font-serif text-5xl md:text-7xl text-stone-900 mb-10 leading-[1.1] reveal-text">
+                    Honest food, <br> <span class="italic text-sage-800">rooted in earth.</span>
+                </h2>
+                <div class="w-12 h-[1px] bg-stone-300 mb-8 reveal-text"></div>
+                <p class="font-sans text-stone-600 text-sm md:text-base leading-loose mb-12 reveal-text font-light">
+                    We believe cooking is an act of listening. Listening to the soil, the seasons, and the farmers who tend the land. Our menu is a living document, changing daily to reflect the micro-climates of the Pacific Northwest. 
+                    <br><br>
+                    No foams, no gimmicks—just fire, salt, and ingredients treated with reverence.
+                </p>
+                <div class="reveal-text">
+                    <button class="btn-organic">Our Producers</button>
+                </div>
+            </div>
+
+            <div class="col-span-12 md:col-span-6 md:col-start-7 relative mt-16 md:mt-0 flex justify-end">
+                <div class="relative w-full md:w-[85%] aspect-[4/5] arch-mask shadow-2xl overflow-hidden">
+                    <img src="https://images.unsplash.com/photo-1547592166-23ac45744acd?auto=format&fit=crop&q=80&w=1200" 
+                         class="w-full h-full object-cover scale-110 scroll-zoom brightness-90" alt="Raw Ingredients">
+                    <!-- Overlay for depth -->
+                    <div class="absolute inset-0 bg-stone-900/10 mix-blend-multiply"></div>
+                </div>
+                
+                <!-- Secondary Overlapping Image -->
+                <div class="absolute -bottom-16 -left-12 md:-left-24 w-64 md:w-80 h-80 md:h-96 hidden md:block parallax-float z-20" data-speed="0.1">
+                    <div class="w-full h-full p-3 bg-white shadow-2xl">
+                        <img src="https://images.unsplash.com/photo-1606923829579-0cb981a83e2e?auto=format&fit=crop&q=80&w=800" 
+                             class="w-full h-full object-cover" alt="Fresh Sage Detail">
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- MENU -->
+    <section id="menu" class="relative py-40 md:py-64 bg-stone-100">
+        <div class="absolute top-0 right-0 w-[40%] h-full bg-[#E8E6DF] pointer-events-none opacity-50"></div>
+
+        <div class="max-w-[1400px] mx-auto px-6 md:px-12 relative z-10">
+            <!-- Header -->
+            <div class="flex flex-col md:flex-row justify-between items-end mb-24 border-b border-stone-300 pb-8">
+                <div>
+                    <h2 class="font-serif text-5xl md:text-7xl text-stone-900 mb-2">The Menu</h2>
+                    <p class="font-serif italic text-xl text-terra-400">Autumn Harvest • Vol. III</p>
+                </div>
+                <div class="hidden md:block text-right">
+                    <p class="font-sans text-[10px] tracking-widest text-stone-500 uppercase">Executive Chef • Elias Thorne</p>
+                    <p class="font-sans text-[10px] tracking-widest text-stone-500 uppercase">Sommelier • Sarah Jenkins</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-16 relative">
+                
+                <!-- LEFT: Menu List -->
+                <div class="lg:col-span-7 space-y-24">
+                    
+                    <!-- Starters -->
+                    <div>
+                        <span class="font-sans text-[10px] tracking-[0.3em] text-stone-400 uppercase block mb-12">01 — First</span>
+                        <div class="space-y-4">
+                            <!-- Item 1 -->
+                            <div class="menu-item group cursor-pointer py-8 border-b border-stone-200 hover:border-stone-400 hover:pl-4 transition-all duration-500" data-img="https://images.unsplash.com/photo-1608219992759-8d74ed8d76eb?auto=format&fit=crop&q=80&w=800">
+                                <div class="flex justify-between items-baseline mb-2">
+                                    <h4 class="font-serif text-3xl text-stone-800 group-hover:italic transition-all duration-300">Heirloom Beets</h4>
+                                    <span class="font-sans text-sm text-stone-400 group-hover:text-stone-600 transition-colors">$18</span>
+                                </div>
+                                <p class="font-sans text-xs text-stone-500 font-light group-hover:text-stone-700 transition-colors">Whipped goat cheese, pistachio dukkah, orange blossom honey.</p>
+                            </div>
+
+                            <!-- Item 2 -->
+                            <div class="menu-item group cursor-pointer py-8 border-b border-stone-200 hover:border-stone-400 hover:pl-4 transition-all duration-500" data-img="https://images.unsplash.com/photo-1608039829572-78524f79c4c7?auto=format&fit=crop&q=80&w=800">
+                                <div class="flex justify-between items-baseline mb-2">
+                                    <h4 class="font-serif text-3xl text-stone-800 group-hover:italic transition-all duration-300">Smoked Burrata</h4>
+                                    <span class="font-sans text-sm text-stone-400 group-hover:text-stone-600 transition-colors">$24</span>
+                                </div>
+                                <p class="font-sans text-xs text-stone-500 font-light group-hover:text-stone-700 transition-colors">Charred peach, aged balsamic, toasted pine nuts, sourdough.</p>
+                            </div>
+
+                            <!-- Item 3 -->
+                            <div class="menu-item group cursor-pointer py-8 border-b border-stone-200 hover:border-stone-400 hover:pl-4 transition-all duration-500" data-img="https://images.unsplash.com/photo-1565557623262-b51c2513a641?auto=format&fit=crop&q=80&w=800">
+                                <div class="flex justify-between items-baseline mb-2">
+                                    <h4 class="font-serif text-3xl text-stone-800 group-hover:italic transition-all duration-300">Wood-Fired Octopus</h4>
+                                    <span class="font-sans text-sm text-stone-400 group-hover:text-stone-600 transition-colors">$26</span>
+                                </div>
+                                <p class="font-sans text-xs text-stone-500 font-light group-hover:text-stone-700 transition-colors">Romesco sauce, charred scallion, lemon ash emulsion.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Mains -->
+                    <div>
+                        <span class="font-sans text-[10px] tracking-[0.3em] text-stone-400 uppercase block mb-12">02 — Second</span>
+                        <div class="space-y-4">
+                            <!-- Item 4 -->
+                            <div class="menu-item group cursor-pointer py-8 border-b border-stone-200 hover:border-stone-400 hover:pl-4 transition-all duration-500" data-img="https://images.unsplash.com/photo-1633964913295-ceb422750aa1?auto=format&fit=crop&q=80&w=800">
+                                <div class="flex justify-between items-baseline mb-2">
+                                    <h4 class="font-serif text-3xl text-stone-800 group-hover:italic transition-all duration-300">Forest Risotto</h4>
+                                    <span class="font-sans text-sm text-stone-400 group-hover:text-stone-600 transition-colors">$32</span>
+                                </div>
+                                <p class="font-sans text-xs text-stone-500 font-light group-hover:text-stone-700 transition-colors">Carnaroli rice, wild chanterelles, black truffle, parmesan crisp.</p>
+                            </div>
+
+                            <!-- Item 5 -->
+                            <div class="menu-item group cursor-pointer py-8 border-b border-stone-200 hover:border-stone-400 hover:pl-4 transition-all duration-500" data-img="https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?auto=format&fit=crop&q=80&w=800">
+                                <div class="flex justify-between items-baseline mb-2">
+                                    <h4 class="font-serif text-3xl text-stone-800 group-hover:italic transition-all duration-300">Sablefish</h4>
+                                    <span class="font-sans text-sm text-stone-400 group-hover:text-stone-600 transition-colors">MP</span>
+                                </div>
+                                <p class="font-sans text-xs text-stone-500 font-light group-hover:text-stone-700 transition-colors">Miso glaze, baby bok choy, ginger dashi broth.</p>
+                            </div>
+
+                            <!-- Item 6 -->
+                            <div class="menu-item group cursor-pointer py-8 border-b border-stone-200 hover:border-stone-400 hover:pl-4 transition-all duration-500" data-img="https://images.unsplash.com/photo-1546241072-48010ad2862c?auto=format&fit=crop&q=80&w=800">
+                                <div class="flex justify-between items-baseline mb-2">
+                                    <h4 class="font-serif text-3xl text-stone-800 group-hover:italic transition-all duration-300">Wagyu Ribeye</h4>
+                                    <span class="font-sans text-sm text-stone-400 group-hover:text-stone-600 transition-colors">$65</span>
+                                </div>
+                                <p class="font-sans text-xs text-stone-500 font-light group-hover:text-stone-700 transition-colors">A5 grade, bone-marrow butter, confit garlic, pomme purée.</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="pt-8">
+                        <a href="#" class="inline-block border-b border-stone-900 pb-1 font-sans text-xs tracking-widest uppercase hover:text-terra-500 hover:border-terra-500 transition-colors">Download Wine List</a>
+                    </div>
+                </div>
+
+                <!-- RIGHT: Sticky Image Gallery -->
+                <div class="hidden lg:block lg:col-span-5 relative">
+                    <div class="sticky top-32 w-full aspect-[4/5]">
+                        <div class="relative w-full h-full overflow-hidden shadow-2xl bg-stone-200">
+                            <!-- Placeholder / Default Image -->
+                            <img id="menu-gallery-img" src="https://images.unsplash.com/photo-1608219992759-8d74ed8d76eb?auto=format&fit=crop&q=80&w=800" 
+                                 class="w-full h-full object-cover transition-transform duration-700 ease-out" 
+                                 alt="Menu Showcase">
+                            
+                            <!-- Frame Detail -->
+                            <div class="absolute inset-0 border border-white/20 pointer-events-none mix-blend-overlay m-4"></div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </section>
+
+    <!-- GALLERY MARQUEE (UPDATED IMAGES) -->
+    <section class="py-24 bg-[#151413] text-[#FDFBF7] overflow-hidden">
+        <div class="flex whitespace-nowrap gap-8 marquee-container">
+            <!-- Content 1 -->
+            <div class="flex gap-8 marquee-content">
+                <img src="https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?auto=format&fit=crop&q=80&w=600" class="h-[450px] w-[350px] object-cover grayscale opacity-70 hover:opacity-100 hover:grayscale-0 transition-all duration-700">
+                <img src="https://images.unsplash.com/photo-1560624052-449f5ddf0c31?auto=format&fit=crop&q=80&w=600" class="h-[450px] w-[350px] object-cover grayscale opacity-70 hover:opacity-100 hover:grayscale-0 transition-all duration-700">
+                <img src="https://images.unsplash.com/photo-1466978913421-dad93866c121?auto=format&fit=crop&q=80&w=600" class="h-[450px] w-[350px] object-cover grayscale opacity-70 hover:opacity-100 hover:grayscale-0 transition-all duration-700">
+                <img src="https://images.unsplash.com/photo-1559339352-11d035aa65de?auto=format&fit=crop&q=80&w=600" class="h-[450px] w-[350px] object-cover grayscale opacity-70 hover:opacity-100 hover:grayscale-0 transition-all duration-700">
+            </div>
+            <!-- Content 2 (Duplicate for loop) -->
+            <div class="flex gap-8 marquee-content">
+                 <img src="https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?auto=format&fit=crop&q=80&w=600" class="h-[450px] w-[350px] object-cover grayscale opacity-70 hover:opacity-100 hover:grayscale-0 transition-all duration-700">
+                <img src="https://images.unsplash.com/photo-1560624052-449f5ddf0c31?auto=format&fit=crop&q=80&w=600" class="h-[450px] w-[350px] object-cover grayscale opacity-70 hover:opacity-100 hover:grayscale-0 transition-all duration-700">
+                <img src="https://images.unsplash.com/photo-1466978913421-dad93866c121?auto=format&fit=crop&q=80&w=600" class="h-[450px] w-[350px] object-cover grayscale opacity-70 hover:opacity-100 hover:grayscale-0 transition-all duration-700">
+                <img src="https://images.unsplash.com/photo-1559339352-11d035aa65de?auto=format&fit=crop&q=80&w=600" class="h-[450px] w-[350px] object-cover grayscale opacity-70 hover:opacity-100 hover:grayscale-0 transition-all duration-700">
+            </div>
+        </div>
+    </section>
+
+    <!-- RESERVATION (REFINED UI) -->
+    <section id="reserve" class="relative py-40 md:py-64 bg-[#D68C72] text-[#FDFBF7]">
+        <div class="max-w-5xl mx-auto px-6 text-center">
+            <h2 class="font-serif text-6xl md:text-9xl mb-12 opacity-90">The Table is Yours</h2>
+            <p class="font-sans text-sm md:text-base font-light mb-20 max-w-xl mx-auto leading-relaxed opacity-80 tracking-wide">
+                An intimate setting for thoughtful conversation. <br>Reservations open 30 days in advance.
+            </p>
+            
+            <div class="bg-[#FDFBF7] p-4 inline-flex flex-col md:flex-row shadow-2xl max-w-full items-center">
+                <div class="relative border-b md:border-b-0 md:border-r border-stone-200">
+                    <select class="bg-transparent text-stone-900 px-10 py-6 w-full md:w-auto font-sans text-[10px] tracking-[0.2em] uppercase border-none focus:ring-0 outline-none cursor-pointer appearance-none transition-colors hover:text-terra-500">
+                        <option>2 Guests</option>
+                        <option>3 Guests</option>
+                        <option>4 Guests</option>
+                    </select>
+                    <i data-lucide="chevron-down" class="absolute right-4 top-1/2 -translate-y-1/2 w-3 h-3 text-stone-400 pointer-events-none"></i>
+                </div>
+                
+                <div class="relative border-b md:border-b-0 md:border-r border-stone-200">
+                    <input type="date" class="bg-transparent text-stone-900 px-10 py-6 w-full md:w-auto font-sans text-[10px] tracking-[0.2em] uppercase border-none focus:ring-0 outline-none hover:text-terra-500 transition-colors">
+                </div>
+
+                <div class="relative">
+                    <select class="bg-transparent text-stone-900 px-10 py-6 w-full md:w-auto font-sans text-[10px] tracking-[0.2em] uppercase border-none focus:ring-0 outline-none cursor-pointer appearance-none transition-colors hover:text-terra-500">
+                        <option>19:00 Dinner</option>
+                        <option>20:00 Dinner</option>
+                        <option>21:00 Late</option>
+                    </select>
+                    <i data-lucide="chevron-down" class="absolute right-4 top-1/2 -translate-y-1/2 w-3 h-3 text-stone-400 pointer-events-none"></i>
+                </div>
+
+                <button class="bg-[#151413] text-[#FDFBF7] px-16 py-6 font-sans uppercase tracking-[0.25em] text-[10px] hover:bg-stone-800 transition-all duration-300 w-full md:w-auto">
+                    Reserve
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- FOOTER -->
+    <footer class="bg-[#151413] text-[#FDFBF7]/60 py-32 border-t border-white/5">
+        <div class="max-w-[1400px] mx-auto px-6 grid grid-cols-1 md:grid-cols-4 gap-16 md:gap-24">
+            <div class="col-span-1 md:col-span-2">
+                <h2 class="font-serif text-4xl text-[#FDFBF7] mb-8 tracking-tight">SAGE & SALT</h2>
+                <p class="max-w-xs font-sans text-xs leading-loose font-light mb-12 opacity-80">
+                    Modern bistro dining celebrating the raw beauty of nature and the artistry of the kitchen.
+                </p>
+                <div class="flex gap-8 text-white/80">
+                    <i data-lucide="instagram" class="w-4 h-4 hover:text-terra-400 cursor-pointer transition-colors duration-300"></i>
+                    <i data-lucide="facebook" class="w-4 h-4 hover:text-terra-400 cursor-pointer transition-colors duration-300"></i>
+                    <i data-lucide="mail" class="w-4 h-4 hover:text-terra-400 cursor-pointer transition-colors duration-300"></i>
+                </div>
+            </div>
+            
+            <div class="space-y-8">
+                <h4 class="font-sans text-[9px] tracking-[0.3em] text-[#FDFBF7] uppercase opacity-60">Location</h4>
+                <address class="font-sans text-xs leading-8 not-italic font-light text-white/90">
+                    142 Organic Lane<br>
+                    Pearl District<br>
+                    Portland, OR 97204
+                </address>
+            </div>
+
+            <div class="space-y-8">
+                <h4 class="font-sans text-[9px] tracking-[0.3em] text-[#FDFBF7] uppercase opacity-60">Service</h4>
+                <p class="font-sans text-xs leading-8 font-light text-white/90">
+                    Tue - Thu: 17:00 - 22:00<br>
+                    Fri - Sat: 17:00 - 23:00<br>
+                    Sun: Brunch 10:00 - 14:00
+                </p>
+            </div>
+        </div>
+        <div class="max-w-[1400px] mx-auto px-6 mt-24 pt-8 border-t border-white/5 flex justify-between font-sans text-[9px] tracking-[0.2em] uppercase opacity-40">
+            <span>&copy; 2024 Sage & Salt</span>
+            <span>Privacy Policy</span>
+        </div>
+    </footer>
+
+    <script>
+        lucide.createIcons();
+        gsap.registerPlugin(ScrollTrigger);
+
+        // --- CUSTOM CURSOR ---
+        const cursor = document.getElementById('cursor');
+        
+        document.addEventListener('mousemove', (e) => {
+            gsap.to(cursor, { 
+                x: e.clientX, 
+                y: e.clientY, 
+                duration: 0.1, 
+                ease: 'power2.out' 
+            });
+        });
+        
+        // Hover effects for cursor
+        const hoverables = document.querySelectorAll('a, button, .menu-item, input, select');
+        hoverables.forEach(el => {
+            el.addEventListener('mouseenter', () => cursor.classList.add('hovered'));
+            el.addEventListener('mouseleave', () => cursor.classList.remove('hovered'));
+        });
+
+        // --- PAGE LOAD ANIMATION ---
+        window.addEventListener('load', () => {
+            const tl = gsap.timeline();
+            
+            // Text reveal
+            tl.to('.load-text', { y: 0, duration: 1.2, ease: 'power4.out' })
+              .to('.load-text', { y: -150, duration: 0.8, ease: 'power4.in', delay: 0.2 })
+              .to('.reveal-blind', { scaleY: 0, duration: 1, ease: 'power4.inOut' }, "-=0.3")
+              .to('#loader', { opacity: 0, duration: 0.5, onComplete: () => {
+                  document.getElementById('loader').style.display = 'none';
+                  startHeroAnim();
+              }}, "-=0.8");
+        });
+
+        function startHeroAnim() {
+            gsap.to('.hero-anim', {
+                y: 0, opacity: 1, duration: 1.5, stagger: 0.2, ease: "power3.out"
+            });
+            gsap.to('.parallax-img', {
+                scale: 1.1, duration: 10, repeat: -1, yoyo: true, ease: "sine.inOut"
+            });
+        }
+
+        // --- SCROLL ANIMATIONS ---
+        
+        // Parallax Effect for Hero Image
+        gsap.to(".parallax-img", {
+            yPercent: 30, ease: "none",
+            scrollTrigger: { trigger: "header", start: "top top", end: "bottom top", scrub: true }
+        });
+
+        // Text Reveals
+        gsap.utils.toArray('.reveal-text').forEach(el => {
+            gsap.fromTo(el, 
+                { y: 60, opacity: 0 },
+                { 
+                    y: 0, opacity: 1, duration: 1.2, ease: "power3.out",
+                    scrollTrigger: { trigger: el, start: "top 90%" }
+                }
+            );
+        });
+
+        // Image Zoom on Scroll
+        gsap.to(".scroll-zoom", {
+            scale: 1,
+            scrollTrigger: { trigger: "#story", start: "top bottom", end: "bottom top", scrub: true }
+        });
+
+        // Floating Parallax Elements
+        gsap.utils.toArray('.parallax-float').forEach(el => {
+            const speed = el.dataset.speed;
+            gsap.to(el, {
+                y: -150,
+                scrollTrigger: { trigger: el, start: "top bottom", end: "bottom top", scrub: true }
+            });
+        });
+
+        // Marquee Scroll
+        gsap.to(".marquee-content", {
+            xPercent: -100,
+            repeat: -1,
+            duration: 30,
+            ease: "linear"
+        });
+
+        // --- STICKY MENU GALLERY ---
+        const menuItems = document.querySelectorAll('.menu-item');
+        const galleryImg = document.getElementById('menu-gallery-img');
+        let currentImgSrc = galleryImg ? galleryImg.src : '';
+
+        menuItems.forEach(item => {
+            item.addEventListener('mouseenter', () => {
+                const newSrc = item.getAttribute('data-img');
+                if(!newSrc || newSrc === currentImgSrc) return;
+
+                // Fade Out
+                gsap.to(galleryImg, { opacity: 0, duration: 0.2, onComplete: () => {
+                    galleryImg.src = newSrc;
+                    currentImgSrc = newSrc;
+                    // Fade In
+                    gsap.to(galleryImg, { opacity: 1, duration: 0.4, ease: 'power2.out' });
+                }});
+            });
+        });
+
+    </script>
+</body>
+</html>

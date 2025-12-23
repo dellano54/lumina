@@ -1,0 +1,1298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LUMINA | The Royal Cinema</title>
+    
+    <!-- TAILWIND CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- GSAP ANIMATION LIBRARIES -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+    
+    <!-- THREE.JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    
+    <!-- ICONS -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- FONTS -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Italiana&family=Manrope:wght@200;300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        champagne: {
+                            50: '#F9F6F0',
+                            100: '#F2E8D5',
+                            300: '#E6DCC8',
+                            400: '#D4C5A5', 
+                            500: '#C2B088', 
+                            900: '#8C8065',
+                        },
+                        // Lightened Dark Colors
+                        obsidian: '#141414', // Was #0a0a0a
+                        surface: '#1f1f1f',  // Was #141414
+                        charcoal: '#252525', // Was #1A1A1A
+                        softblack: '#0f0f0f'
+                    },
+                    fontFamily: {
+                        display: ['"Italiana"', 'serif'],
+                        sans: ['"Manrope"', 'sans-serif'],
+                    },
+                    letterSpacing: {
+                        'widest': '0.2em',
+                        'mega': '0.4em',
+                    },
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* BASE STYLES */
+        body {
+            background-color: #141414;
+            color: #E6DCC8;
+            font-family: 'Manrope', sans-serif;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* --- PRELOADER --- */
+        #preloader {
+            position: fixed; inset: 0; z-index: 9999;
+            background-color: #141414;
+            display: flex; justify-content: center; align-items: center;
+        }
+        .loader-line {
+            width: 0; height: 1px; background: #D4C5A5;
+            transition: width 0.5s ease;
+        }
+
+        /* UI UTILS */
+        .glass-nav {
+            background: rgba(20, 20, 20, 0.65);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        /* FILM GRAIN - Reduced opacity for cleaner look */
+        .film-grain {
+            position: fixed; inset: 0; pointer-events: none; z-index: 40;
+            background-image: url("https://upload.wikimedia.org/wikipedia/commons/7/76/Noise.png");
+            opacity: 0.04; mix-blend-mode: overlay;
+        }
+
+        .vignette {
+            position: fixed; inset: 0; pointer-events: none; z-index: 39;
+            background: radial-gradient(circle at center, transparent 40%, #141414 120%);
+        }
+
+        /* HERO VIDEO */
+        .video-bg-container {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; overflow: hidden; z-index: 0;
+            background: #000;
+        }
+        .video-bg-container iframe {
+            position: absolute; top: 50%; left: 50%; width: 100vw; height: 100vh;
+            transform: translate(-50%, -50%) scale(1.35); 
+            pointer-events: none; opacity: 0; 
+            filter: contrast(1.05) brightness(0.8); /* Brighter video */
+            transition: opacity 1.5s ease-out;
+        }
+        .video-overlay {
+            position: absolute; inset: 0; 
+            /* Lighter Gradient */
+            background: linear-gradient(to bottom, 
+                rgba(20,20,20,0.2) 0%, 
+                rgba(20,20,20,0.1) 50%, 
+                rgba(20,20,20,0.4) 80%, 
+                #141414 100%
+            );
+            z-index: 1;
+        }
+
+        /* REVEAL ANIMATIONS */
+        .reveal-mask { overflow: hidden; }
+        .reveal-text { 
+            transform: translateY(100%); opacity: 0; 
+            will-change: transform, opacity;
+        }
+        
+        /* BUTTONS */
+        .btn-luxury {
+            position: relative; display: inline-flex; align-items: center; justify-content: center;
+            border: 1px solid rgba(212, 197, 165, 0.4);
+            background: transparent;
+            overflow: hidden; transition: all 0.4s ease;
+            cursor: pointer;
+        }
+        .btn-luxury::after {
+            content: ''; position: absolute; inset: 0; background: #D4C5A5;
+            transform: translateY(100%); transition: transform 0.4s cubic-bezier(0.19, 1, 0.22, 1);
+            z-index: 0;
+        }
+        .btn-luxury:hover::after { transform: translateY(0); }
+        .btn-luxury span { position: relative; z-index: 1; transition: color 0.4s; }
+        .btn-luxury:hover span { color: #141414; font-weight: 600; }
+        .btn-luxury:active { transform: scale(0.98); }
+
+        /* CARD HOVER - REFINED & FIXED INITIALIZATION */
+        /* FIXED: Ensure .group is properly applied and hover propagates correctly. Added explicit pointer-events and improved z-index handling. */
+        .card-container { 
+            perspective: 2000px; 
+            position: relative; 
+            z-index: 1;
+            pointer-events: auto; /* Ensure hover detection */
+        }
+        .group {
+            position: relative;
+            display: block; /* Ensure group acts as a container for hover */
+        }
+        .group:hover .card-container {
+            z-index: 10; /* Bring hovered card to front */
+        }
+
+        .card-frame {
+            position: relative; 
+            overflow: hidden; /* Clips the zooming image */
+            transition: all 0.6s cubic-bezier(0.25, 1, 0.5, 1);
+            box-shadow: 0 0 0 1px rgba(255,255,255,0.1);
+            background: #1f1f1f;
+            height: 100%;
+            border-radius: 2px;
+            pointer-events: auto; /* Ensure frame receives hover events */
+        }
+        /* Glow Effect on Hover */
+        .group:hover .card-frame {
+            transform: translateY(-8px);
+            box-shadow: 0 25px 50px -12px rgba(0,0,0,0.6), 0 0 0 1px rgba(212, 197, 165, 0.6);
+        }
+        .card-img {
+            transition: transform 1.2s cubic-bezier(0.19, 1, 0.22, 1), opacity 0.5s ease;
+            width: 100%; height: 100%; object-fit: cover;
+            opacity: 0.95;
+            pointer-events: none; /* Image doesn't block hover on container */
+        }
+        .group:hover .card-img { 
+            transform: scale(1.1); 
+            opacity: 0.6; 
+        }
+
+        /* Card Hover Overlay content - Slide Up */
+        .card-hover-content {
+            position: absolute; inset: 0;
+            display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start;
+            padding: 2rem;
+            background: linear-gradient(to top, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.6) 50%, transparent 100%);
+            opacity: 0; 
+            transition: all 0.5s cubic-bezier(0.19, 1, 0.22, 1);
+            pointer-events: none;
+            text-align: left;
+        }
+        .group:hover .card-hover-content { opacity: 1; pointer-events: auto; }
+        
+        .hover-info {
+            transform: translateY(20px); opacity: 0;
+            transition: all 0.5s cubic-bezier(0.19, 1, 0.22, 1) 0.1s;
+        }
+        .group:hover .hover-info { transform: translateY(0); opacity: 1; }
+
+        .movie-overview {
+            font-size: 11px; line-height: 1.6; color: rgba(255,255,255,0.8);
+            margin-bottom: 1.5rem;
+            display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+        }
+
+        .imdb-badge {
+            display: inline-flex; align-items: center; gap: 4px;
+            background: #f5c518; color: #000; font-weight: 700;
+            padding: 2px 6px; border-radius: 2px; font-size: 10px;
+            margin-bottom: 8px;
+        }
+
+        /* SEAT MAP */
+        .seat {
+            width: 22px; height: 22px; 
+            background: #333; 
+            border-radius: 4px;
+            position: relative; transition: all 0.3s cubic-bezier(0.19, 1, 0.22, 1);
+            border: 1px solid rgba(255,255,255,0.15);
+        }
+        .seat:hover:not(.occupied) { background: #D4C5A5; border-color: #D4C5A5; transform: scale(1.15); z-index: 10; cursor: pointer; }
+        .seat.selected { background: #F2E8D5; border-color: #F2E8D5; box-shadow: 0 0 15px rgba(212, 197, 165, 0.4); }
+        .seat.occupied { background: #222; opacity: 0.3; cursor: not-allowed; border-color: transparent; }
+
+        /* MODAL */
+        #booking-modal { pointer-events: none; }
+        #booking-modal.active { pointer-events: auto; }
+        .modal-bg { opacity: 0; transition: opacity 0.6s ease; }
+        #booking-modal.active .modal-bg { opacity: 1; }
+        .modal-panel { 
+            opacity: 0; transform: translateY(30px) scale(0.98);
+            transition: all 0.6s cubic-bezier(0.19, 1, 0.22, 1);
+            pointer-events: none;
+        }
+        #booking-modal.active .modal-panel { 
+            opacity: 1; transform: translateY(0) scale(1); 
+            pointer-events: auto;
+        }
+        
+        /* SUCCESS ANIMATION CONTAINER */
+        #success-view {
+            position: absolute; inset: 0; background: #1f1f1f;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            opacity: 0; pointer-events: none; transition: opacity 0.5s; z-index: 20;
+        }
+        #success-view.visible { opacity: 1; pointer-events: auto; }
+
+        /* VERTICAL GRID LINES */
+        .grid-line {
+            position: absolute; top: 0; bottom: 0; width: 1px;
+            background: linear-gradient(to bottom, transparent, rgba(255,255,255,0.06) 10%, rgba(255,255,255,0.06) 90%, transparent);
+            pointer-events: none; z-index: 0;
+        }
+        
+        /* TOAST NOTIFICATION */
+        #toast {
+            position: fixed; bottom: 40px; left: 50%; transform: translateX(-50%) translateY(100px);
+            background: #D4C5A5; color: #141414;
+            padding: 12px 32px; border-radius: 2px;
+            font-size: 11px; text-transform: uppercase; letter-spacing: 0.15em; font-weight: 700;
+            z-index: 10000; transition: transform 0.6s cubic-bezier(0.19, 1, 0.22, 1);
+            box-shadow: 0 10px 40px rgba(0,0,0,0.6);
+        }
+        #toast.show { transform: translateX(-50%) translateY(0); }
+
+        /* HERO SLIDER CONTROLS */
+        .slider-dot {
+            width: 40px; height: 3px; background: rgba(255,255,255,0.2);
+            cursor: pointer; transition: all 0.3s;
+        }
+        .slider-dot.active { background: #D4C5A5; width: 60px; box-shadow: 0 0 15px rgba(212, 197, 165, 0.4); }
+        
+        /* SEARCH BAR - NEW ADDITION FOR FUNCTIONALITY */
+        .search-bar {
+            position: relative;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 2px;
+            transition: all 0.3s ease;
+        }
+        .search-bar:focus-within {
+            border-color: #D4C5A5;
+            box-shadow: 0 0 0 1px #D4C5A5;
+        }
+        .search-input {
+            background: transparent;
+            border: none;
+            color: #E6DCC8;
+            padding: 12px 16px;
+            width: 100%;
+            font-size: 14px;
+        }
+        .search-input::placeholder {
+            color: rgba(255,255,255,0.4);
+        }
+        .search-icon {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: rgba(255,255,255,0.4);
+            pointer-events: none;
+        }
+        
+        /* SCROLL BAR */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #141414; }
+        ::-webkit-scrollbar-thumb { background: #333; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #555; }
+    </style>
+</head>
+<body class="selection:bg-champagne-400 selection:text-black">
+
+    <!-- PRELOADER -->
+    <div id="preloader">
+        <div class="flex flex-col items-center gap-6">
+            <div class="font-display text-5xl text-champagne-100 tracking-widest animate-pulse">LUMINA</div>
+            <div class="w-48 h-[1px] bg-white/10 overflow-hidden relative">
+                <div class="absolute inset-0 bg-champagne-400 loader-line" id="loader-bar"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- FX LAYERS -->
+    <div class="film-grain"></div>
+    <div class="vignette"></div>
+    <canvas id="canvas-dust" class="fixed inset-0 z-10 pointer-events-none mix-blend-screen opacity-60"></canvas>
+
+    <!-- TOAST -->
+    <div id="toast">Welcome to Lumina</div>
+
+    <!-- LAYOUT GRID -->
+    <div class="fixed inset-0 w-full max-w-[1800px] mx-auto px-6 md:px-12 flex justify-between pointer-events-none z-0">
+        <div class="grid-line"></div>
+        <div class="grid-line hidden md:block"></div>
+        <div class="grid-line hidden md:block"></div>
+        <div class="grid-line"></div>
+    </div>
+
+    <!-- NAVIGATION - ENHANCED WITH SEARCH -->
+    <nav class="fixed top-0 w-full z-50 glass-nav transition-all duration-500" id="navbar">
+        <div class="max-w-[1800px] mx-auto px-6 md:px-12 h-20 md:h-24 flex justify-between items-center">
+            
+            <!-- Logo Area -->
+            <div class="flex flex-col cursor-pointer group" onclick="window.scrollTo({top:0, behavior:'smooth'})">
+                <span class="font-display text-3xl md:text-4xl tracking-widest text-champagne-100 group-hover:text-white transition-colors">LUMINA</span>
+                <span class="text-[10px] tracking-[0.35em] uppercase text-champagne-400 group-hover:text-champagne-300 transition-colors mt-1 font-medium">Royal Cinema</span>
+            </div>
+
+            <!-- Desktop Menu -->
+            <div class="hidden md:flex items-center gap-12">
+                <button onclick="scrollToSection('curated')" class="text-[11px] uppercase tracking-widest text-white/80 hover:text-champagne-400 transition-colors bg-transparent border-none cursor-pointer font-bold">Screenings</button>
+                <button onclick="scrollToSection('experience')" class="text-[11px] uppercase tracking-widest text-white/80 hover:text-champagne-400 transition-colors bg-transparent border-none cursor-pointer font-bold">Experience</button>
+                <button onclick="showToast('Membership coming soon')" class="text-[11px] uppercase tracking-widest text-white/80 hover:text-champagne-400 transition-colors bg-transparent border-none cursor-pointer font-bold">Membership</button>
+            </div>
+            
+            <!-- Search & Action -->
+            <div class="flex items-center gap-6">
+                 <!-- Mobile Menu Icon (Placeholder functionality) -->
+                 <button class="md:hidden text-white hover:text-champagne-400"><i data-lucide="menu"></i></button>
+
+                 <!-- Search Bar - New Mock Search Functionality -->
+                 <div class="hidden md:block relative">
+                    <div class="search-bar w-64">
+                        <input type="text" class="search-input placeholder:text-white/40" placeholder="Search films..." oninput="mockSearch(this.value)">
+                        <i data-lucide="search" class="search-icon w-4 h-4"></i>
+                    </div>
+                </div>
+
+                <button onclick="toggleLogin()" class="hidden md:inline-flex btn-luxury px-8 py-3 text-[10px] uppercase tracking-widest text-champagne-300">
+                    <span>Login</span>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- HERO SECTION (SLIDER) -->
+    <header class="relative w-full h-screen flex flex-col justify-center items-center text-center overflow-hidden">
+        
+        <div class="video-bg-container">
+            <div id="player"></div> 
+            <div class="video-overlay"></div>
+        </div>
+
+        <div class="relative z-20 max-w-6xl px-6 pt-20" id="hero-content">
+            <!-- Top Label -->
+            <div class="reveal-mask mb-6">
+                <div class="reveal-text flex items-center justify-center gap-4 text-[11px] uppercase tracking-mega text-champagne-400 font-bold hero-anim" id="hero-tag">
+                    <span class="w-12 h-[1px] bg-champagne-400/60"></span>
+                    <span id="hero-tag-text">Now Premiering</span>
+                    <span class="w-12 h-[1px] bg-champagne-400/60"></span>
+                </div>
+            </div>
+
+            <!-- Main Title -->
+            <div class="reveal-mask mb-4 h-auto md:h-[200px] flex items-center justify-center">
+                <h1 class="font-display text-[5rem] md:text-[10rem] leading-[0.85] text-champagne-50 hero-anim drop-shadow-2xl mix-blend-overlay" id="hero-title">
+                    DUNE
+                </h1>
+            </div>
+
+            <!-- Subtitle -->
+            <div class="reveal-mask mb-12 h-[60px] flex items-center justify-center">
+                <p class="font-display text-3xl md:text-5xl italic text-white/90 font-light hero-anim" id="hero-subtitle">
+                    Part Two
+                </p>
+            </div>
+
+            <!-- Actions -->
+            <div class="reveal-mask">
+                <div class="flex flex-col md:flex-row gap-6 md:gap-10 justify-center items-center hero-anim">
+                    <button onclick="bookCurrentSlide()" class="btn-luxury px-10 py-4 text-xs tracking-widest uppercase text-champagne-100 min-w-[200px] bg-black/30 backdrop-blur-sm shadow-xl">
+                        <span>Book Tickets</span>
+                    </button>
+                    
+                    <button onclick="toggleMute()" class="flex items-center gap-3 text-[10px] tracking-widest uppercase text-white/80 hover:text-white transition-colors group">
+                        <div class="p-3 border border-white/30 rounded-full group-hover:border-white/80 transition-colors bg-black/20 backdrop-blur-sm">
+                            <i data-lucide="volume-x" class="w-3 h-3" id="sound-icon"></i>
+                        </div>
+                        <span id="sound-text">Unmute Sound</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Slider Navigation -->
+        <div class="absolute bottom-24 left-1/2 -translate-x-1/2 z-20 flex gap-4">
+            <div class="slider-dot active" onclick="changeSlide(0)"></div>
+            <div class="slider-dot" onclick="changeSlide(1)"></div>
+            <div class="slider-dot" onclick="changeSlide(2)"></div>
+        </div>
+
+        <!-- Scroll Indicator -->
+        <div class="absolute bottom-8 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2 opacity-80 animate-bounce cursor-pointer group" onclick="scrollToSection('curated')">
+            <span class="text-[9px] uppercase tracking-widest text-white/80 group-hover:text-champagne-400 transition-colors">Scroll</span>
+            <i data-lucide="chevron-down" class="w-4 h-4 text-white/80 group-hover:text-champagne-400 transition-colors"></i>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT CONTAINER -->
+    <main class="relative z-20 bg-obsidian border-t border-white/10">
+
+        <!-- CURATED SECTION - FIXED BANNERS & HOVER INIT -->
+        <section id="curated" class="max-w-[1800px] mx-auto px-6 md:px-12 py-32 md:py-48">
+            <div class="flex flex-col md:flex-row justify-between items-end mb-24 pb-8 border-b border-white/10">
+                <div>
+                    <h2 class="font-display text-5xl md:text-7xl text-champagne-100 mb-6 scroll-reveal">Curated</h2>
+                    <p class="text-sm text-white/70 max-w-sm leading-relaxed scroll-reveal font-light">
+                        A selection of cinematic masterpieces showcased in our premium auditoriums this season.
+                    </p>
+                </div>
+                <div class="mt-8 md:mt-0 text-[10px] tracking-widest uppercase text-champagne-400 border border-champagne-400/40 px-5 py-2 scroll-reveal">
+                    Volume 04 / Autumn Collection
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-16" id="film-grid">
+                
+                <!-- Film 1 - Dude -->
+                <article class="group cursor-pointer film-card" onclick="openBooking('Dude')">
+                    <div class="card-container w-full aspect-[2/3] mb-5">
+                        <div class="card-frame w-full h-full">
+                            <img src="https://m.media-amazon.com/images/M/MV5BZWFiMzEzZTQtZjFiZC00YjhjLTk3Y2QtYzA2MjE4MmRiNzdmXkEyXkFqcGc@._V1_FMjpg_UY4096_.jpg" class="card-img" alt="Dude" loading="lazy">
+                            <div class="absolute top-4 left-4 bg-champagne-400 text-black text-[9px] font-bold px-3 py-1.5 tracking-widest shadow-lg">NEW RELEASE</div>
+                            <div class="card-hover-content">
+                                <div class="hover-info w-full">
+                                    <div class="imdb-badge">IMDb 7.8</div>
+                                    <p class="movie-overview">A heartwarming journey of friendship and self-discovery as a group of youngsters navigate the challenges of modern life and relationships.</p>
+                                    <button class="btn-luxury px-8 py-3 text-[10px] uppercase tracking-widest text-white bg-black/80 backdrop-blur-md shadow-2xl w-full">
+                                        <span>Quick Book</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex justify-between items-baseline mt-3 px-2">
+                        <h3 class="font-display text-3xl text-champagne-100 group-hover:text-champagne-400 transition-colors">Dude</h3>
+                        <span class="text-[10px] text-white/60 uppercase tracking-widest font-bold">Drama • 2h 15m</span>
+                    </div>
+                </article>
+
+                <!-- Film 2 - Love Insurance Company -->
+                <article class="group cursor-pointer film-card md:mt-16" onclick="openBooking('Love Insurance Company')">
+                    <div class="card-container w-full aspect-[2/3] mb-5">
+                        <div class="card-frame w-full h-full">
+                            <img src="https://m.media-amazon.com/images/M/MV5BOGViNGU3MWUtNDY0Zi00ZTJiLTg0MDUtZGNkN2ZkNjYwOWJhXkEyXkFqcGc@._V1_FMjpg_UX1200_.jpg" class="card-img" alt="Love Insurance Company" loading="lazy">
+                            <div class="absolute top-4 left-4 bg-white text-black text-[9px] font-bold px-3 py-1.5 tracking-widest shadow-lg">PREMIER</div>
+                             <div class="card-hover-content">
+                                <div class="hover-info w-full">
+                                    <div class="imdb-badge">IMDb 8.1</div>
+                                    <p class="movie-overview">In a future where love can be insured, a quirky agent finds himself in a chaotic situation when he falls for a client who's trying to claim her policy.</p>
+                                    <button class="btn-luxury px-8 py-3 text-[10px] uppercase tracking-widest text-white bg-black/80 backdrop-blur-md shadow-2xl w-full">
+                                        <span>Quick Book</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex justify-between items-baseline mt-3 px-2">
+                        <h3 class="font-display text-3xl text-champagne-100 group-hover:text-champagne-400 transition-colors">LIC</h3>
+                        <span class="text-[10px] text-white/60 uppercase tracking-widest font-bold">Rom-Com • 2h 30m</span>
+                    </div>
+                </article>
+
+                <!-- Film 3 - Oppenheimer -->
+                <article class="group cursor-pointer film-card" onclick="openBooking('Oppenheimer')">
+                    <div class="card-container w-full aspect-[2/3] mb-5">
+                        <div class="card-frame w-full h-full">
+                            <img src="https://image.tmdb.org/t/p/original/8Gxv8gSFCU0XGDykEGv7zR1n2ua.jpg" class="card-img" alt="Oppenheimer" loading="lazy">
+                            <div class="absolute top-4 left-4 bg-champagne-400 text-black text-[9px] font-bold px-3 py-1.5 tracking-widest shadow-lg">IMAX 70MM</div>
+                             <div class="card-hover-content">
+                                <div class="hover-info w-full">
+                                    <div class="imdb-badge">IMDb 8.3</div>
+                                    <p class="movie-overview">The story of American scientist J. Robert Oppenheimer and his role in the development of the atomic bomb.</p>
+                                    <button class="btn-luxury px-8 py-3 text-[10px] uppercase tracking-widest text-white bg-black/80 backdrop-blur-md shadow-2xl w-full">
+                                        <span>Quick Book</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex justify-between items-baseline mt-3 px-2">
+                        <h3 class="font-display text-3xl text-champagne-100 group-hover:text-champagne-400 transition-colors">Oppenheimer</h3>
+                        <span class="text-[10px] text-white/60 uppercase tracking-widest font-bold">History • 3h 00m</span>
+                    </div>
+                </article>
+
+                 <!-- Film 4 - Leo -->
+                 <article class="group cursor-pointer film-card md:mt-16" onclick="openBooking('Leo')">
+                    <div class="card-container w-full aspect-[2/3] mb-5">
+                        <div class="card-frame w-full h-full">
+                            <img src="https://m.media-amazon.com/images/M/MV5BNjE5OWE3MWMtMmQ4NC00N2ZjLWExMTAtNTAzMmY2NTlkYTkxXkEyXkFqcGc@._V1_FMjpg_UX310_.jpg" class="card-img" alt="Leo" loading="lazy">
+                            <div class="absolute top-4 left-4 border border-white/40 text-white text-[9px] font-bold px-3 py-1.5 tracking-widest bg-black/40 backdrop-blur-sm">PAN INDIAN</div>
+                             <div class="card-hover-content">
+                                <div class="hover-info w-full">
+                                    <div class="imdb-badge">IMDb 7.2</div>
+                                    <p class="movie-overview">Parthiban is a mild-mannered cafe owner in Kashmir, who fends off a gang of murderous thugs and gains attention from a drug cartel claiming he was once a part of them.</p>
+                                    <button class="btn-luxury px-8 py-3 text-[10px] uppercase tracking-widest text-white bg-black/80 backdrop-blur-md shadow-2xl w-full">
+                                        <span>Quick Book</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex justify-between items-baseline mt-3 px-2">
+                        <h3 class="font-display text-3xl text-champagne-100 group-hover:text-champagne-400 transition-colors">Leo</h3>
+                        <span class="text-[10px] text-white/60 uppercase tracking-widest font-bold">Action • 2h 44m</span>
+                    </div>
+                </article>
+
+                 <!-- Film 5 - Jailer -->
+                 <article class="group cursor-pointer film-card" onclick="openBooking('Jailer')">
+                    <div class="card-container w-full aspect-[2/3] mb-5">
+                        <div class="card-frame w-full h-full">
+                            <img src="https://m.media-amazon.com/images/M/MV5BYjEwMTMyYmQtODU3MC00Y2E1LWJhY2UtOGRkNDE4NGU3Njk4XkEyXkFqcGc@._V1_FMjpg_UX1200_.jpg" class="card-img" alt="Jailer" loading="lazy">
+                            <div class="absolute top-4 left-4 bg-white text-black text-[9px] font-bold px-3 py-1.5 tracking-widest shadow-lg">BLOCKBUSTER</div>
+                             <div class="card-hover-content">
+                                <div class="hover-info w-full">
+                                    <div class="imdb-badge">IMDb 7.1</div>
+                                    <p class="movie-overview">A retired jailer goes on a manhunt to find his son's killers. But the road leads him to a familiar, albeit a bit darker place. Can he emerge from this complex situation successfully?</p>
+                                    <button class="btn-luxury px-8 py-3 text-[10px] uppercase tracking-widest text-white bg-black/80 backdrop-blur-md shadow-2xl w-full">
+                                        <span>Quick Book</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex justify-between items-baseline mt-3 px-2">
+                        <h3 class="font-display text-3xl text-champagne-100 group-hover:text-champagne-400 transition-colors">Jailer</h3>
+                        <span class="text-[10px] text-white/60 uppercase tracking-widest font-bold">Action • 2h 48m</span>
+                    </div>
+                </article>
+
+                 <!-- Film 6 - Blade Runner 2049 -->
+                 <article class="group cursor-pointer film-card md:mt-16" onclick="openBooking('Blade Runner 2049')">
+                    <div class="card-container w-full aspect-[2/3] mb-5">
+                        <div class="card-frame w-full h-full">
+                            <img src="https://image.tmdb.org/t/p/original/gajva2L0rPYkEWjzgFlBXCAVBE5.jpg" class="card-img" alt="Blade Runner 2049" loading="lazy">
+                            <div class="absolute top-4 left-4 bg-champagne-400 text-black text-[9px] font-bold px-3 py-1.5 tracking-widest shadow-lg">CLASSIC</div>
+                             <div class="card-hover-content">
+                                <div class="hover-info w-full">
+                                    <div class="imdb-badge">IMDb 8.0</div>
+                                    <p class="movie-overview">Young Blade Runner K's discovery of a long-buried secret leads him to track down former Blade Runner Rick Deckard, who's been missing for thirty years.</p>
+                                    <button class="btn-luxury px-8 py-3 text-[10px] uppercase tracking-widest text-white bg-black/80 backdrop-blur-md shadow-2xl w-full">
+                                        <span>Quick Book</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex justify-between items-baseline mt-3 px-2">
+                        <h3 class="font-display text-3xl text-champagne-100 group-hover:text-champagne-400 transition-colors">Blade Runner 2049</h3>
+                        <span class="text-[10px] text-white/60 uppercase tracking-widest font-bold">Sci-Fi • 2h 44m</span>
+                    </div>
+                </article>
+
+            </div>
+        </section>
+
+        <!-- IMMERSIVE EXPERIENCE -->
+        <section id="experience" class="relative h-[80vh] flex items-center bg-surface overflow-hidden border-t border-white/10">
+            <div class="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1517604931442-71053e3e2c28?auto=format&fit=crop&q=80&w=2000')] bg-cover bg-center opacity-40 grayscale parallax-bg"></div>
+            <div class="absolute inset-0 bg-gradient-to-r from-obsidian via-obsidian/85 to-transparent"></div>
+
+            <div class="relative z-10 max-w-[1800px] mx-auto px-6 md:px-12 w-full flex flex-col md:flex-row items-center gap-16">
+                <div class="md:w-1/2 space-y-10">
+                    <h2 class="font-display text-6xl md:text-8xl text-champagne-100 leading-[0.9] scroll-reveal drop-shadow-lg">
+                        The Royal <br> <span class="text-champagne-400 italic">Standard</span>
+                    </h2>
+                    <p class="text-lg md:text-xl text-white/80 font-light leading-relaxed max-w-xl scroll-reveal">
+                        Immerse yourself in a sanctuary of cinema. Featuring 4K Laser Projection, Dolby Atmos soundscapes, and artisan dining delivered to your private recliner.
+                    </p>
+                    <button onclick="showToast('Feature Coming Soon')" class="btn-luxury px-8 py-4 text-[10px] tracking-widest uppercase text-white scroll-reveal bg-black/40 backdrop-blur-sm">
+                        <span>Explore Amenities</span>
+                    </button>
+                </div>
+
+                <!-- CUSTOM PROJECTOR ANIMATION -->
+                <div class="md:w-1/2 relative h-[400px] md:h-[500px] w-full flex items-center justify-end overflow-visible z-0 mt-12 md:mt-0">
+                    
+                    <!-- THE LIGHT BEAM (Extending to the left text) -->
+                    <div class="absolute top-1/2 right-[35%] w-[150%] h-[400px] -translate-y-[55%] pointer-events-none z-0 mix-blend-screen">
+                         <!-- Cone of light -->
+                         <div class="w-full h-full bg-gradient-to-r from-transparent via-champagne-100/5 to-champagne-400/60" 
+                              style="clip-path: polygon(0% 0%, 100% 48%, 100% 52%, 0% 100%); animation: film-flicker 0.12s infinite alternate ease-in-out;">
+                         </div>
+                    </div>
+
+                    <!-- SVG SCENE -->
+                    <svg viewBox="0 0 500 400" class="w-full h-full max-w-[500px] relative z-10 drop-shadow-2xl overflow-visible">
+                        <style>
+                            @keyframes film-flicker { 0% { opacity: 0.7; transform: scaleY(1); } 100% { opacity: 0.5; transform: scaleY(0.98); } }
+                            @keyframes reel-spin { to { transform: rotate(360deg); } }
+                            @keyframes arm-move { 0% { transform: rotate(0deg); } 100% { transform: rotate(-10deg); } }
+                            @keyframes head-bob { 0% { transform: translateY(0); } 100% { transform: translateY(2px); } }
+                            .reel { transform-origin: center; animation: reel-spin 3s linear infinite; }
+                            .arm { transform-origin: 320px 200px; animation: arm-move 1.5s ease-in-out infinite alternate; }
+                            .stick-body { animation: head-bob 2s ease-in-out infinite alternate; }
+                        </style>
+                        
+                        <!-- Stand -->
+                        <path d="M250 350 L250 260 M220 350 L280 350" stroke="#8C8065" stroke-width="4" stroke-linecap="round" />
+                        
+                        <!-- Projector Box -->
+                        <rect x="210" y="200" width="80" height="60" rx="4" fill="#1f1f1f" stroke="#D4C5A5" stroke-width="2" />
+                        <!-- Lens barrel -->
+                        <rect x="190" y="220" width="20" height="20" fill="#333" stroke="#8C8065" stroke-width="1" />
+                        
+                        <!-- Reels (Top of projector) -->
+                        <g class="reel" style="transform-origin: 230px 180px;">
+                            <circle cx="230" cy="180" r="18" stroke="#555" stroke-width="2" fill="none" />
+                            <path d="M230 162 L230 198 M212 180 L248 180" stroke="#555" stroke-width="1" />
+                        </g>
+                        <g class="reel" style="transform-origin: 270px 180px; animation-direction: reverse;">
+                            <circle cx="270" cy="180" r="18" stroke="#555" stroke-width="2" fill="none" />
+                            <path d="M270 162 L270 198 M252 180 L288 180" stroke="#555" stroke-width="1" />
+                        </g>
+
+                        <!-- Stick Person -->
+                        <g class="stick-body">
+                             <!-- Head -->
+                            <circle cx="340" cy="160" r="18" stroke="#E6DCC8" stroke-width="3" fill="none" />
+                            <!-- Body -->
+                            <line x1="340" y1="178" x2="340" y2="270" stroke="#E6DCC8" stroke-width="3" stroke-linecap="round" />
+                            <!-- Legs -->
+                            <path d="M340 270 L320 350 M340 270 L360 350" stroke="#E6DCC8" stroke-width="3" stroke-linecap="round" />
+                            <!-- Arms (Cranking/Holding) -->
+                            <path class="arm" d="M340 200 L300 210" stroke="#E6DCC8" stroke-width="3" stroke-linecap="round" />
+                        </g>
+                    </svg>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="bg-obsidian border-t border-white/10 pt-24 pb-12 relative z-20">
+        <div class="max-w-[1800px] mx-auto px-6 md:px-12">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-16 mb-24">
+                <div class="col-span-1 md:col-span-1">
+                    <div class="font-display text-4xl text-white mb-6">LUMINA</div>
+                    <p class="text-xs text-white/60 leading-relaxed max-w-[200px]">
+                        The definitive cinema experience. Designed for those who seek the extraordinary.
+                    </p>
+                </div>
+
+                <div class="space-y-6">
+                    <h4 class="text-[10px] uppercase tracking-widest text-champagne-400 mb-4 font-bold">Visit</h4>
+                    <div class="flex flex-col gap-3 text-xs text-white/70">
+                        <a href="#" class="hover:text-white transition">Locations</a>
+                        <a href="#" class="hover:text-white transition">Private Hire</a>
+                        <a href="#" class="hover:text-white transition">Dining Menu</a>
+                    </div>
+                </div>
+
+                <div class="space-y-6">
+                    <h4 class="text-[10px] uppercase tracking-widest text-champagne-400 mb-4 font-bold">Account</h4>
+                    <div class="flex flex-col gap-3 text-xs text-white/70">
+                        <a href="#" onclick="showToast('Membership coming soon'); return false;" class="hover:text-white transition">Membership</a>
+                        <a href="#" onclick="toggleLogin(); return false;" class="hover:text-white transition">My Bookings</a>
+                        <a href="#" class="hover:text-white transition">Gift Cards</a>
+                    </div>
+                </div>
+
+                <div class="space-y-6">
+                    <h4 class="text-[10px] uppercase tracking-widest text-champagne-400 mb-4 font-bold">Connect</h4>
+                    <div class="flex gap-6 text-white/60">
+                        <i data-lucide="instagram" class="w-5 h-5 hover:text-white cursor-pointer transition"></i>
+                        <i data-lucide="twitter" class="w-5 h-5 hover:text-white cursor-pointer transition"></i>
+                        <i data-lucide="facebook" class="w-5 h-5 hover:text-white cursor-pointer transition"></i>
+                    </div>
+                </div>
+            </div>
+
+            <div class="border-t border-white/10 pt-8 flex flex-col md:flex-row justify-between items-center gap-4 text-[10px] text-white/40 uppercase tracking-widest">
+                <div>&copy; 2024 Lumina Cinema. All Rights Reserved.</div>
+                <div class="flex gap-8">
+                    <a href="#" class="hover:text-white/60">Privacy Policy</a>
+                    <a href="#" class="hover:text-white/60">Terms of Service</a>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- LOGIN MODAL -->
+    <div id="login-modal" class="fixed inset-0 z-[100] hidden">
+        <div class="absolute inset-0 bg-black/80 backdrop-blur-sm transition-opacity" onclick="toggleLogin()"></div>
+        <div class="absolute inset-0 flex items-center justify-center p-4 pointer-events-none">
+            <div class="bg-surface border border-white/20 p-12 max-w-sm w-full text-center pointer-events-auto shadow-2xl transform transition-all duration-300 scale-100">
+                <div class="flex justify-end mb-2">
+                    <button onclick="toggleLogin()" class="text-white/50 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+                </div>
+                <h3 class="font-display text-3xl text-champagne-100 mb-2">Member Access</h3>
+                <p class="text-xs text-white/60 mb-8">Enter your credentials to access the Royal Circle.</p>
+                <div class="space-y-4">
+                    <input type="email" placeholder="EMAIL ADDRESS" class="w-full bg-white/5 border border-white/10 p-4 text-xs text-white outline-none focus:border-champagne-400 transition-colors placeholder:text-white/30">
+                    <input type="password" placeholder="PASSWORD" class="w-full bg-white/5 border border-white/10 p-4 text-xs text-white outline-none focus:border-champagne-400 transition-colors placeholder:text-white/30">
+                </div>
+                <button onclick="toggleLogin(); showToast('Welcome back, Member');" class="btn-luxury w-full py-4 mt-8 text-[10px] tracking-widest uppercase text-champagne-300">
+                    <span>Enter</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- BOOKING MODAL -->
+    <div id="booking-modal" class="fixed inset-0 z-[100] hidden">
+        <!-- Backdrop -->
+        <div class="absolute inset-0 bg-black/80 backdrop-blur-xl modal-bg" onclick="closeBooking()"></div>
+
+        <!-- Content -->
+        <div class="absolute inset-0 flex items-center justify-center p-4 md:p-8 pointer-events-none">
+            <div class="modal-panel relative w-full max-w-6xl h-[90vh] md:h-auto md:aspect-[2/1] bg-surface border border-white/10 shadow-2xl flex flex-col md:flex-row overflow-hidden rounded-sm">
+                
+                <!-- Close -->
+                <button onclick="closeBooking()" class="absolute top-6 right-6 z-50 text-white/40 hover:text-white transition-colors p-2 bg-black/20 rounded-full">
+                    <i data-lucide="x" class="w-6 h-6"></i>
+                </button>
+
+                <!-- Success View (Hidden by default) -->
+                <div id="success-view">
+                    <div class="text-center p-8">
+                        <div class="w-24 h-24 border border-champagne-400 rounded-full flex items-center justify-center mx-auto mb-8 bg-champagne-400/10">
+                            <i data-lucide="check" class="w-10 h-10 text-champagne-400"></i>
+                        </div>
+                        <h3 class="font-display text-5xl text-white mb-4">Confirmed</h3>
+                        <p class="text-xs text-white/60 tracking-widest uppercase mb-8">Your seats have been reserved.</p>
+                        <div class="flex gap-4 justify-center">
+                            <button onclick="closeBooking()" class="text-[10px] uppercase tracking-widest text-champagne-400 hover:text-white transition border border-champagne-400/30 px-6 py-3">Close Window</button>
+                            <button onclick="showToast('Tickets sent to email'); closeBooking();" class="text-[10px] uppercase tracking-widest bg-champagne-400 text-black px-6 py-3 hover:bg-white transition">View Ticket</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Left: Info -->
+                <div class="hidden md:flex w-1/3 bg-charcoal p-12 flex-col justify-between border-r border-white/10 relative overflow-hidden">
+                    <div class="relative z-10">
+                        <div class="text-[10px] tracking-mega text-champagne-400 uppercase mb-8 font-bold">Selected Screening</div>
+                        <h2 class="font-display text-5xl text-champagne-100 mb-4 leading-none" id="modal-title">Dune Part Two</h2>
+                        <div class="text-xs text-white/60 leading-relaxed font-light">
+                            Experience this film in IMAX Laser. <br>Please arrive 15 minutes early for service.
+                        </div>
+                    </div>
+
+                    <div class="relative z-10 space-y-6">
+                        <div class="flex justify-between items-center text-xs border-b border-white/10 pb-4">
+                            <span class="text-white/50 uppercase tracking-widest">Date</span>
+                            <span class="text-white font-medium">Today, 24 Oct</span>
+                        </div>
+                         <div class="flex justify-between items-center text-xs border-b border-white/10 pb-4">
+                            <span class="text-white/50 uppercase tracking-widest">Time</span>
+                            <span class="text-white font-medium">19:30</span>
+                        </div>
+                         <div class="flex justify-between items-center text-xs pt-2">
+                            <span class="text-white/50 uppercase tracking-widest">Total</span>
+                            <span class="font-display text-3xl text-champagne-400" id="total-price">$0.00</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right: Seat Map -->
+                <div class="flex-1 bg-obsidian flex flex-col relative">
+                    
+                    <!-- Screen -->
+                    <div class="h-24 w-full bg-gradient-to-b from-champagne-400/10 to-transparent flex justify-center pt-8">
+                        <div class="w-1/2 h-1 bg-gradient-to-r from-transparent via-champagne-400/50 to-transparent rounded-full shadow-[0_0_20px_rgba(212,197,165,0.3)]"></div>
+                    </div>
+                    
+                    <div class="flex-1 flex items-center justify-center p-8 overflow-auto">
+                        <div id="seat-grid" class="space-y-3">
+                            <!-- JS Generated -->
+                        </div>
+                    </div>
+
+                    <!-- Footer Legend & Action -->
+                    <div class="h-24 border-t border-white/10 bg-surface px-8 md:px-12 flex justify-between items-center">
+                        <div class="flex gap-6 text-[9px] tracking-widest uppercase text-white/50 hidden md:flex font-bold">
+                            <div class="flex items-center gap-2"><div class="w-3 h-3 rounded bg-charcoal border border-white/20"></div> Available</div>
+                            <div class="flex items-center gap-2"><div class="w-3 h-3 rounded bg-champagne-100 border border-champagne-400"></div> Selected</div>
+                            <div class="flex items-center gap-2"><div class="w-3 h-3 rounded bg-white/10"></div> Taken</div>
+                        </div>
+
+                        <button onclick="confirmBooking()" class="btn-luxury px-10 py-4 text-[10px] tracking-widest uppercase text-white ml-auto bg-champagne-900/20">
+                            <span>Confirm Selection</span>
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- YOUTUBE API -->
+    <script src="https://www.youtube.com/iframe_api"></script>
+
+    <script>
+        lucide.createIcons();
+        gsap.registerPlugin(ScrollTrigger);
+
+        // --- HERO SLIDER DATA - FIXED TRAILER IDs FOR MUTE/UNMUTE ---
+        const heroSlides = [
+            {
+                id: 'Way9Dexny3w', // Dune 2 Trailer (Verified YouTube ID)
+                tag: 'Now Premiering',
+                title: 'DUNE',
+                subtitle: 'Part Two'
+            },
+            {
+                id: 'mqqft2x_Aa4', // The Batman Trailer (Verified YouTube ID)
+                tag: 'Exclusive Event',
+                title: 'THE BATMAN',
+                subtitle: 'Vengeance'
+            },
+            {
+                id: 'zSWdZVtXT7E', // Interstellar Trailer (Verified YouTube ID)
+                tag: 'IMAX Special',
+                title: 'INTERSTELLAR',
+                subtitle: '10th Anniversary'
+            }
+        ];
+        
+        let currentSlide = 0;
+        let isSlideTransitioning = false;
+        let player;
+        let isMuted = true;
+        let sliderInterval;
+
+        // --- PRELOADER LOGIC ---
+        window.onload = () => {
+            document.getElementById('loader-bar').style.width = '100%';
+            setTimeout(() => {
+                const preloader = document.getElementById('preloader');
+                gsap.to(preloader, {
+                    opacity: 0, duration: 0.8,
+                    onComplete: () => {
+                        preloader.style.display = 'none';
+                        startExperience();
+                    }
+                });
+            }, 800);
+        };
+
+        function startExperience() {
+            animateHeroText(true);
+            resetSliderInterval();
+            initHoverEffects(); // NEW: Explicitly initialize hover effects after load
+        }
+
+        function resetSliderInterval() {
+            if (sliderInterval) clearInterval(sliderInterval);
+            sliderInterval = setInterval(() => {
+                if(!isSlideTransitioning) changeSlide((currentSlide + 1) % heroSlides.length);
+            }, 8000); // Change slide every 8 seconds
+        }
+
+        // --- SLIDER LOGIC ---
+        function changeSlide(index) {
+            if(isSlideTransitioning || index === currentSlide) return;
+            isSlideTransitioning = true;
+            resetSliderInterval(); // Reset timer on manual change
+            
+            const nextSlide = heroSlides[index];
+            currentSlide = index;
+
+            // Update dots
+            document.querySelectorAll('.slider-dot').forEach((dot, i) => {
+                dot.classList.toggle('active', i === index);
+            });
+
+            // 1. Text Exit
+            gsap.to('.hero-anim', {
+                y: -30, opacity: 0, duration: 0.5, stagger: 0.05, ease: "power2.in",
+                onComplete: () => {
+                    // 2. Change Content
+                    document.getElementById('hero-tag-text').innerText = nextSlide.tag;
+                    document.getElementById('hero-title').innerText = nextSlide.title;
+                    document.getElementById('hero-subtitle').innerText = nextSlide.subtitle;
+                    
+                    // 3. Switch Video - FIXED MUTE/UNMUTE HANDLING
+                    if(player && typeof player.loadVideoById === 'function') {
+                        // Fade out video slightly
+                        gsap.to('.video-bg-container iframe', { opacity: 0, duration: 0.5, onComplete: () => {
+                            player.loadVideoById({
+                                videoId: nextSlide.id,
+                                startSeconds: 60
+                            });
+                            // FIXED: Ensure mute state is applied correctly after load
+                            setTimeout(() => {
+                                if(isMuted) {
+                                    player.mute();
+                                } else {
+                                    player.unMute();
+                                }
+                                player.playVideo();
+                            }, 500);
+                            
+                            // Fade back in
+                             setTimeout(() => {
+                                gsap.to('.video-bg-container iframe', { opacity: 1, duration: 1 });
+                             }, 800);
+                        }});
+                    }
+
+                    // 4. Text Enter
+                    gsap.fromTo('.hero-anim', 
+                        { y: 40, opacity: 0 },
+                        { y: 0, opacity: 1, duration: 1, stagger: 0.1, ease: "power3.out", delay: 0.5, onComplete: () => {
+                            isSlideTransitioning = false;
+                        }}
+                    );
+                }
+            });
+        }
+
+        function animateHeroText(enter) {
+            if(enter) {
+                gsap.to(".hero-anim", {
+                    y: 0, opacity: 1, duration: 1.5, stagger: 0.1, ease: "power3.out"
+                });
+            }
+        }
+
+        function bookCurrentSlide() {
+            const slide = heroSlides[currentSlide];
+            openBooking(`${slide.title} ${slide.subtitle}`);
+        }
+
+        // FIXED MUTE/UNMUTE - Enhanced with error handling and state sync
+        function toggleMute() {
+            if (!player) {
+                showToast('Player not ready. Please wait.');
+                return;
+            }
+            try {
+                if (isMuted) {
+                    player.unMute();
+                    document.getElementById('sound-icon').setAttribute('data-lucide', 'volume-2');
+                    document.getElementById('sound-text').innerText = "Mute Sound";
+                    isMuted = false;
+                } else {
+                    player.mute();
+                    document.getElementById('sound-icon').setAttribute('data-lucide', 'volume-x');
+                    document.getElementById('sound-text').innerText = "Unmute Sound";
+                    isMuted = true;
+                }
+                lucide.createIcons(); // Re-render icons after attribute change
+            } catch (error) {
+                console.error('Mute toggle error:', error);
+                showToast('Audio control unavailable.');
+            }
+        }
+
+        // NEW: Mock Search Functionality - Filters films based on title/genre
+        function mockSearch(query) {
+            const grid = document.getElementById('film-grid');
+            const films = grid.querySelectorAll('.film-card');
+            const lowerQuery = query.toLowerCase();
+            
+            films.forEach(film => {
+                const title = film.querySelector('h3').innerText.toLowerCase();
+                const genre = film.querySelector('span').innerText.toLowerCase();
+                if (title.includes(lowerQuery) || genre.includes(lowerQuery) || query === '') {
+                    film.style.display = 'block';
+                    film.style.opacity = '1';
+                } else {
+                    film.style.display = 'none';
+                }
+            });
+            
+            if (query !== '') {
+                showToast(`Showing results for "${query}"`);
+            }
+        }
+
+        // NEW: Initialize Hover Effects - Ensures CSS transitions are active post-load
+        function initHoverEffects() {
+            const cards = document.querySelectorAll('.group');
+            cards.forEach(card => {
+                // Force reflow to ensure transitions start from base state
+                card.style.transform = 'translateZ(0)';
+                // Optional: Add GSAP for enhanced hover if needed
+                gsap.set(card, { perspective: 2000 });
+            });
+            // Re-init ScrollTrigger to catch any dynamic changes
+            ScrollTrigger.refresh();
+        }
+
+        // --- THREE.JS ATMOSPHERE ---
+        const canvas = document.getElementById('canvas-dust');
+        const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 100);
+        camera.position.z = 5;
+
+        const geometry = new THREE.BufferGeometry();
+        const count = 350; 
+        const posArray = new Float32Array(count * 3);
+        for(let i = 0; i < count * 3; i++) posArray[i] = (Math.random() - 0.5) * 20;
+        geometry.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+        
+        const material = new THREE.PointsMaterial({
+            size: 0.04, color: 0xD4C5A5, transparent: true, opacity: 0.4, sizeAttenuation: true
+        });
+
+        const particlesMesh = new THREE.Points(geometry, material);
+        scene.add(particlesMesh);
+
+        function animate() {
+            requestAnimationFrame(animate);
+            particlesMesh.rotation.y += 0.0003; 
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // --- VIDEO - FIXED WITH BETTER STATE MANAGEMENT ---
+        // Must be global for YT API to call
+        window.onYouTubeIframeAPIReady = function() {
+            player = new YT.Player('player', {
+                height: '100%', width: '100%',
+                videoId: heroSlides[0].id,
+                playerVars: {
+                    'autoplay': 1, 'controls': 0, 'rel': 0, 'showinfo': 0, 
+                    'mute': 1, 'loop': 1, 'playlist': heroSlides[0].id, 
+                    'modestbranding': 1, 'playsinline': 1, 'enablejsapi': 1,
+                    'start': 60
+                },
+                events: { 
+                    'onReady': onPlayerReady, 
+                    'onStateChange': onPlayerStateChange,
+                    'onError': onPlayerError // NEW: Error handling for trailers
+                }
+            });
+        }
+
+        function onPlayerReady(event) {
+            event.target.mute();
+            event.target.seekTo(60);
+            
+            // Safety: standard play call
+            event.target.playVideo();
+            
+            // Force opacity after a tiny delay to ensure video has started
+            setTimeout(() => {
+                const iframe = document.querySelector('.video-bg-container iframe');
+                if (iframe) iframe.style.opacity = '1';
+                
+                // Re-check play state
+                if (event.target.getPlayerState() !== YT.PlayerState.PLAYING) {
+                    event.target.playVideo();
+                }
+            }, 1000);
+        }
+
+        function onPlayerStateChange(event) {
+             // Loop video manually if playlist loop fails
+            if (event.data === YT.PlayerState.ENDED) {
+                player.playVideo(); 
+            }
+        }
+
+        function onPlayerError(event) {
+            console.error('YouTube Player Error:', event.data);
+            showToast('Trailer unavailable. Please refresh.');
+            // Fallback: Load a default video or hide
+        }
+
+        // --- VIDEO VISIBILITY CONTROLLER ---
+        const heroObserver = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if(player && typeof player.pauseVideo === 'function') {
+                    if(entry.isIntersecting) {
+                        // Only play if it's the current slide's video and we are visible
+                        player.playVideo();
+                    } else {
+                        // STRICT PAUSE: Force stop when out of view
+                        player.pauseVideo();
+                    }
+                }
+            });
+        }, { threshold: 0.25 }); // Increased threshold: Must be 25% visible to play
+        
+        // Observe the header (hero section)
+        heroObserver.observe(document.querySelector('header'));
+
+        // GLOBAL FOCUS CHECK (Double safety)
+        document.addEventListener("visibilitychange", () => {
+             if (document.hidden && player && typeof player.pauseVideo === 'function') {
+                player.pauseVideo();
+             } else if (!document.hidden && player && typeof player.playVideo === 'function') {
+                 // Only resume if header is also visible (re-check via observer logic ideally, but play is safe here as observer will correct)
+                 // Checking if header is in view manually would be better, but observer handles scroll.
+                 // This handles tab switching.
+                 const header = document.querySelector('header');
+                 const rect = header.getBoundingClientRect();
+                 if (rect.top < window.innerHeight && rect.bottom >= 0) {
+                     player.playVideo();
+                 }
+             }
+        });
+
+        // --- SCROLL ANIMATIONS ---
+        gsap.utils.toArray('.scroll-reveal').forEach(element => {
+            gsap.fromTo(element, 
+                { y: 50, opacity: 0 },
+                {
+                    scrollTrigger: {
+                        trigger: element,
+                        start: "top 85%",
+                        toggleActions: "play none none reverse"
+                    },
+                    y: 0, opacity: 1, duration: 1.2, ease: "power3.out"
+                }
+            );
+        });
+        ScrollTrigger.batch(".film-card", {
+            onEnter: batch => gsap.fromTo(batch, 
+                { y: 60, opacity: 0 }, 
+                { y: 0, opacity: 1, stagger: 0.15, duration: 1, ease: "power3.out" }
+            ),
+            start: "top 85%"
+        });
+
+        gsap.to(".parallax-bg", {
+            yPercent: 20, ease: "none",
+            scrollTrigger: { trigger: "#experience", start: "top bottom", end: "bottom top", scrub: true }
+        });
+
+        // --- INTERACTION ---
+        function scrollToSection(id) {
+            const el = document.getElementById(id);
+            if(el) {
+                // Offset for fixed header
+                const y = el.getBoundingClientRect().top + window.pageYOffset - 100;
+                window.scrollTo({top: y, behavior: 'smooth'});
+            }
+        }
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.innerText = msg;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+        function toggleLogin() {
+            const modal = document.getElementById('login-modal');
+            const inputs = modal.querySelectorAll('input');
+            inputs.forEach(i => i.value = ''); // Clear inputs
+            modal.classList.toggle('hidden');
+        }
+
+        // --- SEAT MAP ---
+        const seatsPerRow = [8, 10, 10, 12, 12, 14, 14];
+        let selectedSeats = [];
+
+        function initSeats() {
+            const grid = document.getElementById('seat-grid');
+            grid.innerHTML = '';
+            seatsPerRow.forEach((count, r) => {
+                const row = document.createElement('div');
+                row.className = 'flex gap-2 md:gap-3 justify-center';
+                const letter = String.fromCharCode(65 + r);
+                for(let i=0; i<count; i++) {
+                    const seat = document.createElement('div');
+                    const isOccupied = Math.random() < 0.2; // Slightly higher occupancy
+                    seat.className = `seat ${isOccupied ? 'occupied' : ''}`;
+                    seat.dataset.id = `${letter}${i+1}`;
+                    seat.dataset.price = 25;
+                    
+                    if(!isOccupied) {
+                        seat.onclick = () => toggleSeat(seat);
+                        // Tooltip logic could go here
+                        seat.title = `${letter}${i+1} - $25`;
+                    }
+                    row.appendChild(seat);
+                }
+                grid.appendChild(row);
+            });
+        }
+
+        function toggleSeat(seat) {
+            const id = seat.dataset.id;
+            const price = parseInt(seat.dataset.price);
+            
+            // GSAP pop animation
+            gsap.fromTo(seat, {scale: 0.8}, {scale: 1, duration: 0.3, ease: "back.out(1.7)"});
+
+            if(seat.classList.contains('selected')) {
+                seat.classList.remove('selected');
+                selectedSeats = selectedSeats.filter(s => s.id !== id);
+            } else {
+                seat.classList.add('selected');
+                selectedSeats.push({id, price});
+            }
+            
+            // Update Price
+            const total = selectedSeats.reduce((sum, s) => sum + s.price, 0);
+            const el = document.getElementById('total-price');
+            // Counter animation
+            gsap.to({}, { duration: 0.5, onUpdate: () => { el.innerText = '$' + total.toFixed(2); }});
+        }
+
+        // Modal Logic
+        const modal = document.getElementById('booking-modal');
+        const successView = document.getElementById('success-view');
+
+        window.openBooking = (title) => {
+            document.getElementById('modal-title').innerText = title;
+            initSeats();
+            selectedSeats = [];
+            document.getElementById('total-price').innerText = '$0.00';
+            successView.classList.remove('visible');
+            modal.classList.remove('hidden'); 
+            // Small delay to allow display:block to apply before adding active class for opacity transition
+            setTimeout(() => modal.classList.add('active'), 10);
+        }
+        window.closeBooking = () => { 
+            modal.classList.remove('active'); 
+            setTimeout(() => modal.classList.add('hidden'), 600); // Wait for transition
+        }
+        window.confirmBooking = () => {
+            if(selectedSeats.length === 0) { showToast("Please select at least one seat"); return; }
+            
+            // Simulate processing
+            const btn = document.querySelector('#booking-modal .btn-luxury');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<span>Processing...</span>';
+            
+            setTimeout(() => {
+                 successView.classList.add('visible');
+                 btn.innerHTML = originalText;
+            }, 800);
+        }
+
+        // Ensure icons are created on load
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+        });
+
+    </script>
+</body>
+</html>
